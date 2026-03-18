@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile containing physical attributes and nutritional goals.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "User's unique ID" },
+        "height": { "type": "number", "description": "Height in cm" },
+        "weight": { "type": "number", "description": "Current weight in kg" },
+        "goalWeight": { "type": "number", "description": "Goal weight in kg" },
+        "caloriesTarget": { "type": "number", "description": "Daily calorie target" },
+        "proteinTarget": { "type": "number", "description": "Daily protein target in grams" },
+        "carbsTarget": { "type": "number", "description": "Daily carbs target in grams" },
+        "fatsTarget": { "type": "number", "description": "Daily fats target in grams" },
+        "mealTargets": {
+          "type": "object",
+          "properties": {
+            "Colazione": { "type": "number", "description": "Calorie target for breakfast" },
+            "Pranzo": { "type": "number", "description": "Calorie target for lunch" },
+            "Cena": { "type": "number", "description": "Calorie target for dinner" },
+            "Spuntino": { "type": "number", "description": "Calorie target for snacks" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "height", "weight", "goalWeight", "caloriesTarget", "proteinTarget", "carbsTarget", "fatsTarget", "mealTargets", "createdAt", "updatedAt"]
+    },
+    "Meal": {
+      "title": "Meal",
+      "description": "A single meal entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner's user ID" },
+        "icon": { "type": "string" },
+        "name": { "type": "string" },
+        "time": { "type": "string" },
+        "date": { "type": "string", "description": "YYYY-MM-DD format" },
+        "cals": { "type": "number" },
+        "carbs": { "type": "number" },
+        "protein": { "type": "number" },
+        "fats": { "type": "number" },
+        "type": { "type": "string", "enum": ["Colazione", "Pranzo", "Cena", "Spuntino"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "icon", "name", "time", "date", "cals", "carbs", "protein", "fats", "type", "createdAt"]
+    },
+    "DailyStats": {
+      "title": "DailyStats",
+      "description": "Daily statistics like water intake.",
+      "type": "object",
+      "properties": {
+        "water": { "type": "number", "description": "Glasses of water" }
+      },
+      "required": ["water"]
+    },
+    "WeightLog": {
+      "title": "WeightLog",
+      "description": "Daily weight log.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "description": "YYYY-MM-DD format" },
+        "weight": { "type": "number", "description": "Weight in kg" }
+      },
+      "required": ["date", "weight"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and settings."
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/Meal" },
+      "description": "Meals logged by the user."
+    },
+    "/users/{userId}/dailyStats/{date}": {
+      "schema": { "$ref": "#/entities/DailyStats" },
+      "description": "Daily stats like water."
+    },
+    "/users/{userId}/weightLogs/{date}": {
+      "schema": { "$ref": "#/entities/WeightLog" },
+      "description": "Daily weight logs."
+    }
+  }
+}

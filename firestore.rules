@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - height: number (required)
+    //   - weight: number (required)
+    //   - goalWeight: number (required)
+    //   - caloriesTarget: number (required)
+    //   - proteinTarget: number (required)
+    //   - carbsTarget: number (required)
+    //   - fatsTarget: number (required)
+    //   - mealTargets: map (required)
+    //   - createdAt: string (required, immutable)
+    //   - updatedAt: string (required)
+    //
+    // Collection: users/{userId}/meals
+    // Document ID: {mealId}
+    // Fields:
+    //   - uid: string (required, immutable)
+    //   - icon: string (required)
+    //   - name: string (required)
+    //   - time: string (required)
+    //   - date: string (required)
+    //   - cals: number (required)
+    //   - carbs: number (required)
+    //   - protein: number (required)
+    //   - fats: number (required)
+    //   - type: string (required, enum)
+    //   - createdAt: string (required, immutable)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isPositive(field) {
+      return request.resource.data[field] is number && request.resource.data[field] >= 0;
+    }
+
+    function isValidMap(mapData, allowedKeys) {
+      return mapData is map && mapData.keys().hasOnly(allowedKeys);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Domain Validators
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(['uid', 'height', 'weight', 'goalWeight', 'caloriesTarget', 'proteinTarget', 'carbsTarget', 'fatsTarget', 'mealTargets', 'createdAt', 'updatedAt']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.height is number && data.height > 0 &&
+             data.weight is number && data.weight > 0 &&
+             data.goalWeight is number && data.goalWeight > 0 &&
+             data.caloriesTarget is number && data.caloriesTarget > 0 &&
+             data.proteinTarget is number && data.proteinTarget >= 0 &&
+             data.carbsTarget is number && data.carbsTarget >= 0 &&
+             data.fatsTarget is number && data.fatsTarget >= 0 &&
+             isValidMap(data.mealTargets, ['Colazione', 'Pranzo', 'Cena', 'Spuntino']) &&
+             data.mealTargets.Colazione is number && data.mealTargets.Colazione >= 0 &&
+             data.mealTargets.Pranzo is number && data.mealTargets.Pranzo >= 0 &&
+             data.mealTargets.Cena is number && data.mealTargets.Cena >= 0 &&
+             data.mealTargets.Spuntino is number && data.mealTargets.Spuntino >= 0 &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.updatedAt);
+    }
+
+    function isValidMeal(data) {
+      return hasOnlyAllowedFields(['uid', 'icon', 'name', 'time', 'date', 'cals', 'carbs', 'protein', 'fats', 'type', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+             data.icon is string && data.icon.size() > 0 && data.icon.size() < 20 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.time is string && data.time.size() > 0 && data.time.size() < 20 &&
+             data.date is string && data.date.size() > 0 && data.date.size() < 20 &&
+             data.cals is number && data.cals >= 0 &&
+             data.carbs is number && data.carbs >= 0 &&
+             data.protein is number && data.protein >= 0 &&
+             data.fats is number && data.fats >= 0 &&
+             data.type in ['Colazione', 'Pranzo', 'Cena', 'Spuntino'] &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidDailyStats(data) {
+      return hasOnlyAllowedFields(['water']) &&
+             data.water is number && data.water >= 0;
+    }
+
+    function isValidWeightLog(data) {
+      return hasOnlyAllowedFields(['date', 'weight']) &&
+             data.date is string && data.date.size() > 0 && data.date.size() < 20 &&
+             data.weight is number && data.weight > 0;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data) && uidUnchanged();
+      allow update: if isOwner(userId) && isValidUserProfile(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(userId);
+
+      match /meals/{mealId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidMeal(request.resource.data) && uidUnchanged();
+        allow update: if isOwner(userId) && isValidMeal(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /dailyStats/{date} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDailyStats(request.resource.data);
+        allow update: if isOwner(userId) && isValidDailyStats(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+
+      match /weightLogs/{date} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidWeightLog(request.resource.data);
+        allow update: if isOwner(userId) && isValidWeightLog(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
